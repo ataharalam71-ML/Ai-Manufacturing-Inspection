@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Quality Inspection</title>
+<style>
+  /* Self-contained: no build step, no CDN, no fonts to download. This page is
+     served by FastAPI itself (see backend/app/main.py) so it talks to /inspect
+     on the same origin -- no CORS, no proxy, no npm. The React dashboard in
+     frontend/ is the fuller version of this (history + analytics tabs). */
+  :root {
+    --bg: #14171A; --panel: #1B1F24; --panel-2: #22272E;
+    --line: #2E3540; --line-2: #3D4552;
+    --text: #E6E8EB; --dim: #8B93A1; --faint: #5C6470;
+    --amber: #F2A93B; --ok: #4CAF7D;
+    --low: #5B8DBE; --medium: #F2A93B; --high: #E5484D;
+    --mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background-image:
+      radial-gradient(circle at 18% 0%, rgba(91,141,190,.07), transparent 45%),
+      radial-gradient(circle at 85% 12%, rgba(242,169,59,.06), transparent 40%);
+  }
+  header {
+    border-bottom: 1px solid var(--line); padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  h1 { font-size: 15px; margin: 0; letter-spacing: .01em; }
+  .sub { font-size: 10px; text-transform: uppercase; letter-spacing: .16em; color: var(--faint); margin-top: 3px; }
+  .badge {
+    font-family: var(--mono); font-size: 11px; color: var(--dim);
+    border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px;
+  }
+  .badge b { color: var(--amber); font-weight: 600; }
+  a { color: var(--dim); }
+  .engine-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .picker { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line);
+            border-radius: 5px; padding: 3px 4px 3px 9px; background: var(--panel); }
+  .picker > span { font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+                   letter-spacing: .13em; color: var(--faint); }
+  .picker select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 4px; padding: 4px 7px; font-family: var(--mono); font-size: 11.5px;
+    cursor: pointer; max-width: 230px;
+  }
+  .picker select:focus { outline: none; border-color: var(--amber); }
+  .picker select:disabled { opacity: .55; cursor: progress; }
+  main { max-width: 1020px; margin: 0 auto; padding: 22px 20px 50px; display: grid; gap: 18px; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { main { grid-template-columns: 1fr 1fr; align-items: start; } }
+
+  #drop {
+    border: 2px dashed var(--line-2); border-radius: 10px; padding: 34px 20px;
+    text-align: center; cursor: pointer; background: rgba(27,31,36,.5); transition: .15s;
+  }
+  #drop:hover { border-color: var(--line-2); background: var(--panel); }
+  #drop.hot { border-color: var(--amber); background: rgba(242,169,59,.06); }
+  #drop.busy { border-color: var(--amber); cursor: progress; }
+  #drop h2 { font-size: 15px; font-weight: 500; margin: 0 0 5px; }
+  #drop p { margin: 0; font-size: 11px; font-family: var(--mono); color: var(--faint); }
+  .pick { color: var(--amber); text-decoration: underline; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; }
+  .field span { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--faint); }
+  .field input {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 10px; color: var(--text); font-family: var(--mono); font-size: 13px;
+  }
+  .field input:focus { outline: none; border-color: var(--amber); }
+
+  .viewer-wrap { margin-top: 14px; background: #101317; border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+  .viewer { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+  .viewer img { display: block; max-width: 100%; max-height: 420px; border-radius: 4px; }
+  .empty { color: var(--faint); font-family: var(--mono); font-size: 12px; padding: 70px 0; letter-spacing: .1em; }
+  #box { position: absolute; border: 2px solid var(--amber); box-shadow: 0 0 0 1px rgba(0,0,0,.45); display: none; }
+  #box span {
+    position: absolute; top: -19px; left: -2px; background: var(--amber); color: #101317;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .06em; padding: 1px 5px; border-radius: 2px; line-height: 1.5;
+  }
+
+  .card { background: rgba(27,31,36,.55); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .verdict { display: flex; align-items: center; gap: 12px; border: 1px solid; border-radius: 8px; padding: 13px 15px; margin-bottom: 14px; }
+  .verdict .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .verdict .t { font-size: 17px; font-weight: 600; letter-spacing: .02em; line-height: 1.2; }
+  .verdict .m { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 3px; }
+  .bad { border-color: rgba(229,72,77,.35); background: rgba(229,72,77,.1); }
+  .bad .t, .bad .dot { color: var(--high); background-color: var(--high); }
+  .bad .t { background: none; }
+  .good { border-color: rgba(76,175,125,.35); background: rgba(76,175,125,.1); }
+  .good .t, .good .dot { color: var(--ok); background-color: var(--ok); }
+  .good .t { background: none; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .tile { border: 1px solid var(--line); border-radius: 7px; background: rgba(34,39,46,.6); padding: 10px 12px; }
+  .tile .k { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--faint); margin-bottom: 4px; }
+  .tile .v { font-family: var(--mono); font-size: 17px; font-weight: 600; }
+
+  .meas { margin-top: 12px; border: 1px solid var(--line); border-radius: 7px; background: rgba(34,39,46,.4); padding: 4px 12px 8px; }
+  .meas h3 { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--faint); font-weight: 500; margin: 10px 0 4px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(46,53,64,.5); }
+  .row:last-child { border-bottom: 0; }
+  .row .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
+  .row .v { font-family: var(--mono); font-size: 12px; }
+
+  button.toggle {
+    margin-top: 12px; width: 100%; text-align: left; cursor: pointer;
+    background: rgba(34,39,46,.6); border: 1px solid var(--line); border-radius: 7px;
+    padding: 10px 12px; color: var(--text); font-family: var(--mono); font-size: 12px; transition: .15s;
+  }
+  button.toggle:hover { border-color: rgba(242,169,59,.5); }
+  button.toggle.on { border-color: var(--amber); color: var(--amber); }
+  .hint { font-size: 11px; color: var(--faint); margin: 7px 2px 0; line-height: 1.5; }
+  .idle { color: var(--faint); font-family: var(--mono); font-size: 12px; text-align: center; padding: 60px 10px; line-height: 1.7; }
+  #err { display: none; border: 1px solid rgba(229,72,77,.35); background: rgba(229,72,77,.1); color: #FF9A9D;
+         border-radius: 7px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>AI QUALITY INSPECTION SYSTEM</h1>
+    <div class="sub">Automated surface defect detection</div>
+  </div>
+  <div class="engine-bar">
+    <label class="picker" title="Switch the active inspection engine">
+      <span>model</span>
+      <select id="modelSelect"><option>loading…</option></select>
+    </label>
+    <div class="badge" id="engineBadge" title="loading engine details…">
+      engine: <b id="engine">…</b><span id="arch"></span>
+    </div>
+    <a class="badge" href="/docs">API docs</a>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div id="drop">
+      <input id="file" type="file" accept="image/png,image/jpeg,image/bmp" hidden />
+      <h2 id="dropTitle">Drop a component image here</h2>
+      <p id="dropSub">or <span class="pick">click to browse</span> &nbsp;·&nbsp; JPG / PNG / BMP</p>
+    </div>
+
+    <label class="field">
+      <span>Component ID (optional)</span>
+      <input id="component" placeholder="e.g. PART-00214" />
+    </label>
+
+    <div class="viewer-wrap">
+      <div class="viewer" id="viewer">
+        <div class="empty" id="empty">NO IMAGE LOADED</div>
+        <img id="img" alt="" style="display:none" />
+        <div id="box"><span id="boxLabel"></span></div>
+      </div>
+    </div>
+    <div id="err"></div>
+  </section>
+
+  <section class="card" id="panel">
+    <div class="idle" id="idle">Awaiting component image.<br />Upload a photo to run inspection.</div>
+    <div id="out" style="display:none"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const drop = $('drop'), fileInput = $('file'), img = $('img'), box = $('box');
+let last = null, showOverlay = false;
+
+function showEngine(h) {
+  $('engine').textContent = h.model_backend;
+  // Name the actual network, not just "deep_learning" -- resnet18 and
+  // efficientnet_b0 are different systems and results aren't comparable.
+  $('arch').textContent = h.architecture ? ' · ' + h.architecture : '';
+  $('engineBadge').title =
+    `backend: ${h.model_backend}\narchitecture: ${h.architecture}` +
+    `\ncheckpoint: ${h.checkpoint || 'none (untrained fallback)'}` +
+    `\ninput size: ${h.input_size}px\nlocalization: ${h.localization}` +
+    `\nclasses (${h.classes.length}): ${h.classes.join(', ')}`;
+}
+
+fetch('/health').then(r => r.json()).then(showEngine)
+  .catch(() => { $('engine').textContent = 'unreachable'; });
+
+const modelSelect = $('modelSelect');
+fetch('/models').then(r => r.json())
+  .then(list => {
+    modelSelect.innerHTML = '';
+    list.forEach(m => {
+      const o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = m.label;
+      o.selected = m.active;
+      modelSelect.appendChild(o);
+    });
+  })
+  .catch(() => { modelSelect.innerHTML = '<option>unavailable</option>'; });
+
+modelSelect.addEventListener('change', async () => {
+  const id = modelSelect.value;
+  modelSelect.disabled = true;
+  $('err').style.display = 'none';
+  try {
+    const res = await fetch('/models/active', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not switch model');
+    showEngine(data);
+    // Results from different engines aren't comparable, so clear the old one
+    // rather than leaving it sitting next to a new engine label.
+    $('out').style.display = 'none';
+    $('idle').style.display = 'block';
+    box.style.display = 'none';
+  } catch (e) {
+    $('err').textContent = e.message;
+    $('err').style.display = 'block';
+  } finally {
+    modelSelect.disabled = false;
+  }
+});
+
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { if (e.target.files[0]) send(e.target.files[0]); });
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.add('hot');
+}));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.remove('hot');
+}));
+drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); });
+// Paste a screenshot straight in
+window.addEventListener('paste', e => {
+  const f = [...(e.clipboardData?.files || [])][0];
+  if (f) send(f);
+});
+
+function busy(on) {
+  drop.classList.toggle('busy', on);
+  $('dropTitle').textContent = on ? 'Running inspection…' : 'Drop a component image here';
+  $('dropSub').innerHTML = on ? 'analysing surface' : 'or <span class="pick">click to browse</span> &nbsp;·&nbsp; JPG / PNG / BMP';
+}
+
+async function send(file) {
+  $('err').style.display = 'none';
+  box.style.display = 'none';
+  showOverlay = false;
+  busy(true);
+  $('idle').style.display = 'none';
+  $('out').style.display = 'none';
+
+  // Show the local file immediately so there's no blank gap while the
+  // pipeline runs; it gets swapped for the server's stored copy on success.
+  $('empty').style.display = 'none';
+  img.style.display = 'block';
+  img.src = URL.createObjectURL(file);
+
+  const form = new FormData();
+  form.append('file', file);
+  const comp = $('component').value.trim();
+  if (comp) form.append('component_id', comp);
+
+  try {
+    const res = await fetch('/inspect', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || ('Inspection failed (' + res.status + ')'));
+    last = data;
+    render(data);
+  } catch (e) {
+    $('err').textContent = e.message;
+    $('err').style.display = 'block';
+    $('idle').style.display = 'block';
+  } finally {
+    busy(false);
+  }
+}
+
+function render(d) {
+  const defect = d.defects[0];
+  const bad = d.status === 'DEFECTIVE';
+  const sevColor = { low: 'var(--low)', medium: 'var(--medium)', high: 'var(--high)' };
+
+  img.onload = () => placeBox(defect);
+  img.src = d.image_url;   // server's stored copy
+  if (img.complete) placeBox(defect);
+
+  let html = `
+    <div class="verdict ${bad ? 'bad' : 'good'}">
+      <div class="dot"></div>
+      <div>
+        <div class="t">${bad ? 'DEFECTIVE' : 'PASS'}</div>
+        <div class="m">${d.processing_time_ms.toFixed(1)} ms · ${d.model_backend}</div>
+      </div>
+    </div>`;
+
+  if (defect) {
+    html += `
+      <div class="tiles">
+        <div class="tile"><div class="k">Defect type</div><div class="v">${defect.type.toUpperCase()}</div></div>
+        <div class="tile"><div class="k">Confidence</div><div class="v">${(defect.confidence * 100).toFixed(1)}%</div></div>
+        <div class="tile"><div class="k">Severity</div><div class="v" style="color:${sevColor[defect.severity] || 'inherit'}">${defect.severity.toUpperCase()}</div></div>
+        <div class="tile"><div class="k">Surface coverage</div><div class="v">${defect.area_percentage.toFixed(2)}%</div></div>
+      </div>`;
+
+    if (defect.location && defect.location.width > 0) {
+      const L = defect.location;
+      html += `<div class="tile" style="margin-top:9px"><div class="k">Bounding box (px)</div>
+               <div class="v">${L.width} × ${L.height}</div>
+               <div class="k" style="margin:4px 0 0">origin (${L.x}, ${L.y})</div></div>`;
+    }
+
+    const entries = Object.entries(defect.measurements || {}).filter(([k]) => k !== 'note');
+    if (entries.length) {
+      html += `<div class="meas"><h3>Measurements</h3>` +
+        entries.map(([k, v]) => `<div class="row"><span class="k">${k.replace(/_/g, ' ')}</span><span class="v">${v}</span></div>`).join('') +
+        `</div>`;
+    }
+  } else {
+    html += `<p class="hint">No defect crossed the detection threshold. The component passed inspection.</p>`;
+  }
+
+  if (d.explainability && d.explainability.overlay_image_url) {
+    html += `<button class="toggle" id="ovBtn">Show explainability — ${d.explainability.method}</button>
+             <p class="hint">${d.explainability.description}</p>`;
+  }
+
+  $('out').innerHTML = html;
+  $('out').style.display = 'block';
+
+  const btn = $('ovBtn');
+  if (btn) btn.addEventListener('click', () => {
+    showOverlay = !showOverlay;
+    btn.classList.toggle('on', showOverlay);
+    btn.textContent = (showOverlay ? 'Hide' : 'Show') + ' explainability — ' + d.explainability.method;
+    box.style.display = showOverlay ? 'none' : (last.defects[0] ? 'block' : 'none');
+    img.src = showOverlay ? d.explainability.overlay_image_url : d.image_url;
+  });
+}
+
+// The bbox is in the source image's own pixel space, so convert to percentages
+// of the rendered <img> -- that way it stays aligned at any display size.
+function placeBox(defect) {
+  if (!defect || !defect.location || !defect.location.width) { box.style.display = 'none'; return; }
+  const L = defect.location, w = img.naturalWidth, h = img.naturalHeight;
+  if (!w || !h) return;
+  box.style.left = (L.x / w * 100) + '%';
+  box.style.top = (L.y / h * 100) + '%';
+  box.style.width = (L.width / w * 100) + '%';
+  box.style.height = (L.height / h * 100) + '%';
+  box.style.borderColor = { low: '#5B8DBE', medium: '#F2A93B', high: '#E5484D' }[defect.severity] || '#F2A93B';
+  $('boxLabel').textContent = defect.type;
+  $('boxLabel').style.background = box.style.borderColor;
+  box.style.display = 'block';
+}
+</script>
+</body>
+</html>

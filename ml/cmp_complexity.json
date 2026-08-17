@@ -1,0 +1,74 @@
+{
+  "resnet18": {
+    "complexity": {
+      "total_parameters": 11179590,
+      "trainable_parameters": 11179590,
+      "buffer_elements": 9620,
+      "parameters_millions": 11.18,
+      "weights_memory_mb": 42.65,
+      "checkpoint_mb": 42.72
+    },
+    "latency": {
+      "mean_ms": 42.17,
+      "p50_ms": 42.63,
+      "p95_ms": 45.41,
+      "min_ms": 34.39,
+      "max_ms": 46.2,
+      "throughput_img_per_s": 23.7,
+      "device": "cpu",
+      "batch_size": 1,
+      "end_to_end_mean_ms": 45.75
+    },
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "ece": 0.0014
+  },
+  "resnet34": {
+    "complexity": {
+      "total_parameters": 21287750,
+      "trainable_parameters": 21287750,
+      "buffer_elements": 17060,
+      "parameters_millions": 21.29,
+      "weights_memory_mb": 81.21,
+      "checkpoint_mb": 81.34
+    },
+    "latency": {
+      "mean_ms": 80.57,
+      "p50_ms": 80.62,
+      "p95_ms": 86.44,
+      "min_ms": 71.44,
+      "max_ms": 93.8,
+      "throughput_img_per_s": 12.4,
+      "device": "cpu",
+      "batch_size": 1,
+      "end_to_end_mean_ms": 77.38
+    },
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "ece": 0.0004
+  },
+  "efficientnet_b0": {
+    "complexity": {
+      "total_parameters": 4015234,
+      "trainable_parameters": 4015234,
+      "buffer_elements": 42065,
+      "parameters_millions": 4.02,
+      "weights_memory_mb": 15.32,
+      "checkpoint_mb": 15.6
+    },
+    "latency": {
+      "mean_ms": 40.65,
+      "p50_ms": 39.66,
+      "p95_ms": 48.67,
+      "min_ms": 33.57,
+      "max_ms": 50.15,
+      "throughput_img_per_s": 24.6,
+      "device": "cpu",
+      "batch_size": 1,
+      "end_to_end_mean_ms": 45.59
+    },
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "ece": 0.0009
+  }
+}

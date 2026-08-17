@@ -1,0 +1,60 @@
+# AI Manufacturing Quality Inspection System -- full stack.
+#
+#   docker compose up --build
+#
+# Frontend:  http://localhost:8080
+# Backend:   http://localhost:8000/docs  (Swagger UI)
+#
+# Postgres is used here (production-shaped default) instead of the backend's
+# zero-config SQLite fallback -- see backend/app/config.py, which reads
+# DATABASE_URL from the environment and works with either.
+#
+# To use trained deep-learning checkpoints instead of the classical-CV
+# fallback, drop classifier_best.pt / segmentation_best.pt /
+# yolo_defect_detection/weights/best.pt into ./ml/checkpoints on the host --
+# the volume mount below makes them visible inside the backend container
+# with no image rebuild required.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: inspection
+      POSTGRES_PASSWORD: inspection
+      POSTGRES_DB: inspection
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inspection"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg2://inspection:inspection@db:5432/inspection
+      CORS_ORIGINS: http://localhost:8080
+      CHECKPOINT_DIR: /app/ml/checkpoints
+    volumes:
+      - ./ml/checkpoints:/app/ml/checkpoints:ro
+      - uploads_data:/app/backend/app/static/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  db_data:
+  uploads_data:

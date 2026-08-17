@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Data / models / runtime artifacts (regenerate locally, don't commit)
+dataset/
+NEU-DET/
+neu_dataset/
+ml/checkpoints/*.pt
+ml/checkpoints/**/weights/
+ml/cmp_*/
+ml/cmp_*_log.txt
+ml/runs/
+mlruns/
+backend/app/data/*.db
+backend/app/static/uploads/*
+!backend/app/static/uploads/.gitkeep
+
+# Env
+.env
+
+# OS / editor
+.DS_Store
+.lh/
+docs/_charts/

@@ -1,0 +1,28 @@
+# Requirements for the *deep-learning* half of the pipeline (classifier.py,
+# segmentation.py, detection.py, gradcam.py) -- training and running these
+# needs a real torch install, which is why this is split out from
+# backend/requirements.txt (the backend runs fine without any of this,
+# using the classical-CV fallback in ml/models/classical_fallback.py).
+#
+# Install on your own machine (ideally with a CUDA GPU):
+#   pip install -r ml/requirements-ml.txt
+#
+# If you have a CUDA GPU, install torch from https://pytorch.org/get-started/locally/
+# with the command it gives you for your CUDA version *before* running this
+# file, otherwise pip will fetch the default (large, CUDA-bundled) wheel from
+# PyPI, which also works but is a much bigger download than necessary.
+
+torch>=2.2
+torchvision>=0.17
+ultralytics>=8.2          # YOLO detection (Stage 3)
+albumentations>=1.4       # richer augmentation pipeline than torchvision's
+segmentation-models-pytorch>=0.3   # optional: pretrained-encoder U-Net alternative
+mlflow>=2.13               # experiment tracking (docs/ROADMAP.md Phase 7), optional
+grad-cam>=1.5              # reference implementation to compare against ml/models/gradcam.py, optional
+
+# Already required by the backend / always-available fallback path;
+# listed here too so `pip install -r ml/requirements-ml.txt` is standalone-sufficient.
+opencv-python-headless
+numpy
+pillow
+scikit-image

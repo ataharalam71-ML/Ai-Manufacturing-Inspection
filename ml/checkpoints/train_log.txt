@@ -1,0 +1,17 @@
+Classes (6): crazing, inclusion, patches, pitted_surface, rolled-in_scale, scratches
+train=1440  val=180  device=cpu  img_size=200
+{"epoch": 1, "train_loss": 0.2523444073481692, "train_acc": 0.9111111111111111, "val_loss": 2.2617834515643254, "val_acc": 0.7666666666666667, "seconds": 148.8}
+  * new best (val_acc=0.7667, val_loss=2.26178) -- checkpoint saved
+{"epoch": 2, "train_loss": 0.08266523959270368, "train_acc": 0.9763888888888889, "val_loss": 0.002849253645359163, "val_acc": 1.0, "seconds": 144.4}
+  * new best (val_acc=1.0000, val_loss=0.00285) -- checkpoint saved
+{"epoch": 3, "train_loss": 0.06375057174720698, "train_acc": 0.9777777777777777, "val_loss": 0.024767110016354208, "val_acc": 0.9888888888888889, "seconds": 146.2}
+{"epoch": 4, "train_loss": 0.03785892332283159, "train_acc": 0.9916666666666667, "val_loss": 0.008264909340701681, "val_acc": 0.9944444444444445, "seconds": 148.9}
+{"epoch": 5, "train_loss": 0.016652094911033703, "train_acc": 0.9951388888888889, "val_loss": 0.0014927970019420578, "val_acc": 1.0, "seconds": 144.4}
+  * new best (val_acc=1.0000, val_loss=0.00149) -- checkpoint saved
+{"epoch": 6, "train_loss": 0.022362599995297692, "train_acc": 0.9958333333333333, "val_loss": 0.003079921221943651, "val_acc": 1.0, "seconds": 146.3}
+{"epoch": 7, "train_loss": 0.01156683688168414, "train_acc": 0.9951388888888889, "val_loss": 0.0002691499950742582, "val_acc": 1.0, "seconds": 142.0}
+  * new best (val_acc=1.0000, val_loss=0.00027) -- checkpoint saved
+{"epoch": 8, "train_loss": 0.0065864080239811705, "train_acc": 0.9972222222222222, "val_loss": 0.0012596131728464066, "val_acc": 1.0, "seconds": 147.9}
+{"epoch": 9, "train_loss": 0.00532284648280539, "train_acc": 0.9979166666666667, "val_loss": 0.001225805283765011, "val_acc": 1.0, "seconds": 145.5}
+{"epoch": 10, "train_loss": 0.010403182560953104, "train_acc": 0.9965277777777778, "val_loss": 0.0013636120238516014, "val_acc": 1.0, "seconds": 142.7}
+Best val acc: 1.0000. Saved to ./ml/checkpoints/classifier_best.pt
